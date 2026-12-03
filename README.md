@@ -84,25 +84,88 @@ To develop a Java-based system that improves queue management in schools by orga
 
 ## 8. OOP Concepts Demonstrated
 
-| Concept | How It Is Used |
-|---------|----------------|
-| **Classes and Objects** | `Main`, `QueueManager`, `Ticket`, and `User` are the blueprints of the system. Each ticket created (e.g., `C-001`, `I-001`) is an object. |
-| **Methods** | Define console actions such as getting a ticket, viewing the queue, logging in staff, calling the next client, finishing the current one, and skipping a no-show. |
-| **Encapsulation** | Sensitive data such as staff usernames and passwords and client details (ID number, name) are `private` and accessed only through getters/setters. |
-| **Inheritance** | A shared account class holds common attributes such as username and password, which the Administrator and other staff roles inherit. |
-| **Polymorphism** | Methods such as the welcome message and menu behave differently depending on the logged-in role. Priority and regular tickets are also handled differently when called. |
-| **Abstraction** | Ticket numbering, priority sorting, and queue updating are hidden behind simple methods; the user only sees a simple menu. |
-| **Exception Handling** | `try-catch` blocks prevent crashes when a letter is typed instead of a number, or when staff try to finish or skip a client while no one is being served. |
-| **Arrays / Data Handling** | `ArrayList`s store and manage the waiting lines per desk (Clinic and Faculty Office), with priority clients placed ahead of regular ones. |
+## 8. OOP Concepts Demonstrated
+
+### 1. Encapsulation
+**Files:** `Ticket.java`, `User.java`
+
+The fields of a class are `private`, so other classes can only reach them through methods. A ticket's number, name, and priority cannot be changed from outside, and its status changes only through `startServing()` and `finish()`. Staff passwords are never stored as plain text. Only a SHA-256 hash is kept, and the only way to check a password is `checkPassword()`, so other classes can never read the password itself.
+
+```java
+// Ticket.java
+private final String number;
+private final boolean priority;
+private Status status = Status.WAITING;
+
+public String getNumber() { return number; }
+public boolean isPriority() { return priority; }
+
+// User.java
+private final String passwordHash;
+
+public boolean checkPassword(String password) { return passwordHash.equals(hash(password)); }
+```
+
+### 2. Abstraction
+**File:** `User.java`
+
+`User` is an `abstract` class, so a plain `User` object cannot be created. The program must create a real kind of account, such as a clinic, faculty, or administrator account. The abstract methods `getTitle()` and `getDesks()` say what every user must provide but not how, so each kind of user must write its own version, or the program will not compile.
+
+```java
+// User.java
+public abstract class User {
+    public abstract String getTitle();
+    public abstract Department[] getDesks();
+}
+```
+
+### 3. Inheritance
+**File:** `User.java`
+
+`Administrator`, `ClinicStaff`, and `FacultyStaff` all `extend` `User`. They automatically get the username, full name, and `checkPassword()` from the parent class without rewriting them. `super(...)` passes the data up to the parent's constructor, so this shared code is written only once.
+
+```java
+// User.java
+public static class Administrator extends User {
+    public Administrator(String username, String fullName, String password) {
+        super(username, fullName, password);
+    }
+}
+
+public static class ClinicStaff extends User { ... }
+public static class FacultyStaff extends User { ... }
+```
+
+### 4. Polymorphism
+**Files:** `User.java`, `QueueManager.java`, `Main.java`
+
+The same method call gives a different result depending on the object. Each kind of user overrides `getTitle()` and `getDesks()` with `@Override`, and all accounts are stored in one `List<User>`. When a user logs in, `Main` calls `user.getTitle()` for the welcome message, which prints "Clinic Staff", "Faculty Member", or "Administrator" depending on who logged in. It also calls `staff.getDesks()`, which returns one desk for clinic and faculty staff and two desks for the administrator, so only the administrator is asked which desk to serve. `Main` never checks which kind of user it is, because each object already knows its own answer.
+
+```java
+// User.java (each child answers in its own way)
+@Override public String getTitle() { return "Clinic Staff"; }      // ClinicStaff
+@Override public String getTitle() { return "Faculty Member"; }    // FacultyStaff
+@Override public String getTitle() { return "Administrator"; }     // Administrator
+
+// QueueManager.java (one list holds all kinds of users)
+private final List<User> users = new ArrayList<>();
+users.add(new User.Administrator("admin", "System Administrator", "admin123"));
+users.add(new User.ClinicStaff("clinic", "Clinic Nurse", "clinic123"));
+users.add(new User.FacultyStaff("faculty", "Faculty Member", "faculty123"));
+
+// Main.java (same call, different result)
+System.out.println("Welcome, " + user.getFullName() + " (" + user.getTitle() + ")");
+User.Department[] desks = staff.getDesks();
+```
 
 ### Classes
 
 | Class | Purpose |
 |-------|---------|
-| `Main` | Entry point. Shows the console menus: student kiosk, staff console, display board, and staff login. |
-| `QueueManager` | Handles queue logic: the list of services, issuing tickets, and the waiting lists per department. |
-| `Ticket` | Represents a single queue number issued to a student or faculty member (number, service, client details, priority, status, timestamp). |
-| `User` | Represents a staff account (Faculty, Clinic Staff, or Administrator) used for login and role-based access. |
+| `Main` | Entry point. Shows the console menus (get a ticket, view queue, staff login) and the staff console. |
+| `QueueManager` | Handles the queue logic: the list of services, issuing tickets, staff login, the waiting lists per department, and calling or finishing clients. Also contains `QueueException`. |
+| `Ticket` | Represents a single queue number issued to a student or faculty member (number, service, department, client details, priority, status, timestamps). |
+| `User` | Abstract class for staff accounts. Its subclasses `Administrator`, `ClinicStaff`, and `FacultyStaff` are used for login and role-based access. It also contains the `Department` enum (Clinic, Faculty Office). |
 
 ## 9. Instructions for Running the Program
 
